@@ -4,6 +4,8 @@ import javax.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
+import java.io.File;
+
 /**
  * Cos 操作测试
  *
@@ -16,6 +18,6 @@ class CosManagerTest {
 
     @Test
     void putObject() {
-        cosManager.putObject("test", "test.json");
+        cosManager.putObject("test", new File("test.json"));
     }
 }

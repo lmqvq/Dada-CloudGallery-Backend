@@ -5,6 +5,9 @@ spring:
   # 默认 dev 环境
   profiles:
     active: dev
+    # local 环境
+#  profiles:
+#    active: local
   # 支持 swagger3
   mvc:
     pathmatch:
@@ -19,7 +22,7 @@ spring:
   # todo 需替换配置
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/my_db
+    url: jdbc:mysql://localhost:3306/mq_picture
     username: root
     password: 123456
   # Redis 配置
@@ -80,11 +83,11 @@ wx:
   open:
     appId: xxx
     appSecret: xxx
-# 对象存储
-# todo 需替换配置
+# 对象存储配置（需要从腾讯云获取）
 cos:
   client:
-    accessKey: xxx
+    host: xxx
+    secretId: xxx
     secretKey: xxx
     region: xxx
     bucket: xxx
