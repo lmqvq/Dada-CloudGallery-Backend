@@ -4,6 +4,11 @@ import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.RandomUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.hutool.http.HttpResponse;
+import cn.hutool.http.HttpStatus;
+import cn.hutool.http.HttpUtil;
+import cn.hutool.http.Method;
 import com.mq.picturebackend.common.ErrorCode;
 import com.mq.picturebackend.config.CosClientConfig;
 import com.mq.picturebackend.exception.BusinessException;
@@ -17,6 +22,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import javax.annotation.Resource;
 import java.io.File;
+import java.net.MalformedURLException;
+import java.net.URL;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
@@ -24,14 +31,15 @@ import java.util.List;
 /**
  * ClassName：FileManager
  * Package:com.mq.picturebackend.manager
- * Description:
+ * Description: 文件服务
  * Author：MQQQ
- *
+ *@deprecated 已废弃，改为使用 upload 包的模板方法优化
  * @Create:2025/3/12 - 19:54
  * @Version:v1.0
  */
 @Service
 @Slf4j
+@Deprecated
 public class FileManager {
 
     @Resource
@@ -91,6 +99,57 @@ public class FileManager {
     }
 
     /**
+     * 通过 URL 上传图片
+     *
+     * @param fileUrl 图片地址
+     * @param uploadPathPrefix 上传路径前缀
+     * @return
+     */
+    public UploadPictureResult uploadPictureByUrl(String fileUrl, String uploadPathPrefix) {
+        // 1.校验图片 url
+        validPicture(fileUrl);
+        // 2.图片上传地址
+        // 随机数
+        String uuid = RandomUtil.randomString(16);
+        // 原始文件名
+        String originFilename = FileUtil.mainName(fileUrl);
+        // 自己拼接上传的文件名
+        String uploadFilename = String.format("%s_%s.%s", DateUtil.formatDate(new Date()), uuid,
+                FileUtil.getSuffix(originFilename));
+        String uploadPath = String.format("/%s/%s", uploadPathPrefix, uploadFilename);
+        File file = null;
+        try {
+            // 3.创建临时文件
+            file = File.createTempFile(uploadPath, null);
+            // 下载图片到临时文件
+            HttpUtil.downloadFile(fileUrl, file);
+            // 4.上传图片
+            PutObjectResult putObjectResult = cosManager.putPictureObject(uploadPath, file);
+            // 获取图片信息对象
+            ImageInfo imageInfo = putObjectResult.getCiUploadResult().getOriginalInfo().getImageInfo();
+            // 5.封装返回结果
+            UploadPictureResult uploadPictureResult = new UploadPictureResult();
+            int picWidth = imageInfo.getWidth();
+            int picHeight = imageInfo.getHeight();
+            double picScale = NumberUtil.round(picWidth * 1.0 / picHeight, 2).doubleValue();
+            uploadPictureResult.setPicName(FileUtil.mainName(originFilename));
+            uploadPictureResult.setPicWidth(picWidth);
+            uploadPictureResult.setPicHeight(picHeight);
+            uploadPictureResult.setPicScale(picScale);
+            uploadPictureResult.setPicFormat(imageInfo.getFormat());
+            uploadPictureResult.setPicSize(FileUtil.size(file));
+            uploadPictureResult.setUrl(cosClientConfig.getHost() + "/" + uploadPath);
+            return uploadPictureResult;
+        } catch (Exception e) {
+            log.error("图片上传到对象存储失败", e);
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR, "上传失败");
+        } finally {
+            // 临时文件清理
+            this.deleteTempFile(file);
+        }
+    }
+
+    /**
      * 校验文件（图片）
      *
      * @param multipartFile multipart 文件
@@ -119,6 +178,57 @@ public class FileManager {
         boolean deleteResult = file.delete();
         if (!deleteResult) {
             log.error("file delete error, filepath = {}", file.getAbsolutePath());
+        }
+    }
+
+    /**
+     * 校验 URL 图片
+     * @param fileUrl
+     */
+    private void validPicture(String fileUrl) {
+        // 1.校验 URL 是否为空
+        ThrowUtils.throwIf(StrUtil.isBlank(fileUrl), ErrorCode.PARAMS_ERROR, "文件地址不能为空");
+        try {
+            // 2. 验证 URL 格式
+            new URL(fileUrl); // 验证是否是合法的 URL
+        } catch (MalformedURLException e) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "文件地址格式不正确");
+        }
+        // 3. 校验 URL 协议
+        ThrowUtils.throwIf(!(fileUrl.startsWith("http://") || fileUrl.startsWith("https://")),
+                ErrorCode.PARAMS_ERROR, "仅支持 HTTP 或 HTTPS 协议的文件地址");
+        // 4. 发送 HEAD 请求以验证文件是否存在
+        HttpResponse response = null;
+        try {
+            response = HttpUtil.createRequest(Method.HEAD, fileUrl).execute();
+            // 未正常返回，无需执行其他判断
+            if (response.getStatus() != HttpStatus.HTTP_OK) {
+                return;
+            }
+            // 5. 校验文件类型
+            String contentType = response.header("Content-Type");
+            if (StrUtil.isNotBlank(contentType)) {
+                // 允许的图片类型
+                final List<String> ALLOW_CONTENT_TYPES = Arrays.asList("image/jpeg", "image/jpg", "image/png", "image/webp");
+                ThrowUtils.throwIf(!ALLOW_CONTENT_TYPES.contains(contentType.toLowerCase()),
+                        ErrorCode.PARAMS_ERROR, "文件类型错误");
+            }
+            // 6. 校验文件大小
+            String contentLengthStr = response.header("Content-Length");
+            if (StrUtil.isNotBlank(contentLengthStr)) {
+                try {
+                    // 限制文件大小为 2MB
+                    long contentLength = Long.parseLong(contentLengthStr);
+                    final long TWO_MB = 2 * 1024 * 1024L;
+                    ThrowUtils.throwIf(contentLength > TWO_MB, ErrorCode.PARAMS_ERROR, "文件大小不能超过 2M");
+                } catch (NumberFormatException e) {
+                    throw new BusinessException(ErrorCode.PARAMS_ERROR, "文件大小格式错误");
+                }
+            }
+        } finally {
+            if (response != null) {
+                response.close();
+            }
         }
     }
 }
