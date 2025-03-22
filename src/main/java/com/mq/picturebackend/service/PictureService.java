@@ -10,8 +10,6 @@ import com.mq.picturebackend.model.dto.picture.PictureUploadRequest;
 import com.mq.picturebackend.model.entity.Picture;
 import com.mq.picturebackend.model.entity.User;
 import com.mq.picturebackend.model.vo.PictureVO;
-import org.springframework.web.multipart.MultipartFile;
-
 import javax.servlet.http.HttpServletRequest;
 
 /**
@@ -89,4 +87,12 @@ public interface PictureService extends IService<Picture> {
             PictureUploadByBatchRequest pictureUploadByBatchRequest,
             User loginUser
     );
+
+    /**
+     * 分页获取图片列表（封装类，有缓存）
+     * @param pictureQueryRequest
+     * @param request
+     * @return
+     */
+    Page<PictureVO> getPicturePageWithCache( PictureQueryRequest pictureQueryRequest, HttpServletRequest request);
 }
