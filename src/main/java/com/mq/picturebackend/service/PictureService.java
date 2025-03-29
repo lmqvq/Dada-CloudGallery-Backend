@@ -3,10 +3,7 @@ package com.mq.picturebackend.service;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.mq.picturebackend.model.dto.picture.PictureQueryRequest;
-import com.mq.picturebackend.model.dto.picture.PictureReviewRequest;
-import com.mq.picturebackend.model.dto.picture.PictureUploadByBatchRequest;
-import com.mq.picturebackend.model.dto.picture.PictureUploadRequest;
+import com.mq.picturebackend.model.dto.picture.*;
 import com.mq.picturebackend.model.entity.Picture;
 import com.mq.picturebackend.model.entity.User;
 import com.mq.picturebackend.model.vo.PictureVO;
@@ -95,4 +92,12 @@ public interface PictureService extends IService<Picture> {
      * @return
      */
     Page<PictureVO> getPicturePageWithCache( PictureQueryRequest pictureQueryRequest, HttpServletRequest request);
+
+    /**
+     * 批量编辑图片
+     *
+     * @param pictureEditByBatchRequest
+     * @param loginUser
+     */
+    void editPictureByBatch(PictureEditByBatchRequest pictureEditByBatchRequest, User loginUser);
 }
