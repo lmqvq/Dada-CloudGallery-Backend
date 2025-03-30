@@ -3,9 +3,14 @@ package com.mq.picturebackend.service.impl;
 import static com.mq.picturebackend.constant.UserConstant.USER_LOGIN_STATE;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.NumberUtil;
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.mq.picturebackend.exception.BusinessException;
+import com.mq.picturebackend.exception.ThrowUtils;
+import com.mq.picturebackend.manager.upload.FilePictureUpload;
+import com.mq.picturebackend.model.dto.file.UploadPictureResult;
 import com.mq.picturebackend.service.UserService;
 import com.mq.picturebackend.common.ErrorCode;
 import com.mq.picturebackend.constant.CommonConstant;
@@ -19,6 +24,7 @@ import com.mq.picturebackend.utils.SqlUtils;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
+import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import me.chanjar.weixin.common.bean.WxOAuth2UserInfo;
@@ -26,6 +32,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.util.DigestUtils;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * 用户服务实现
@@ -35,6 +42,8 @@ import org.springframework.util.DigestUtils;
 @Slf4j
 public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements UserService {
 
+    @Resource
+    private FilePictureUpload filePictureUpload;
 
     @Override
     public long userRegister(String userAccount, String userPassword, String checkPassword) {
@@ -65,8 +74,12 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             User user = new User();
             user.setUserAccount(userAccount);
             user.setUserPassword(encryptPassword);
-            user.setUserName("无名");
+            int[] numbers = NumberUtil.generateRandomNumber(1, 1000, 1);
+            user.setUserName(StrUtil.format("user_{}", numbers[0]));
+            //user.setUserName("无名");
+            //user.setUserName(StrUtil.format("无名{}", NumberUtil.generateRandomNumber(1,1000,1)));
             user.setUserProfile("这位朋友幽默风趣");
+            user.setUserAvatar("https://s2.loli.net/2025/03/30/lomyT1DdqspgBxN.jpg");
             user.setUserRole(UserRoleEnum.USER.getValue());
             boolean saveResult = this.save(user);
             if (!saveResult) {
@@ -275,4 +288,33 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         return DigestUtils.md5DigestAsHex((SALT + userPassword).getBytes());
     }
 
+    /**
+     * 上传头像
+     *
+     * @param avatarFile 头像文件
+     * @param request    HttpServletRequest
+     * @param loginUser  登录的用户
+     * @return 头像地址
+     */
+    @Override
+    public String uploadAvatar(MultipartFile avatarFile, HttpServletRequest request, User loginUser) {
+        ThrowUtils.throwIf(loginUser == null, ErrorCode.NO_AUTH_ERROR);
+        // 上传头像, 头像统一管理
+        String uploadPathPrefix = String.format("avatar/%s", loginUser.getId());
+        FilePictureUpload filePictureUpload1 = filePictureUpload;
+        UploadPictureResult uploadPictureResult = filePictureUpload1.uploadPicture(avatarFile, uploadPathPrefix);
+        String originUrl = uploadPictureResult.getUrl();
+        if (StrUtil.isBlank(originUrl)) {
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR, "上传头像失败");
+        }
+        // 更新用户头像
+        User user = new User();
+        user.setId(loginUser.getId());
+        user.setUserAvatar(originUrl);
+        boolean updated = this.updateById(user);
+        if (!updated) {
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "更新用户头像失败");
+        }
+        return originUrl;
+    }
 }

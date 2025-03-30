@@ -9,6 +9,7 @@ import com.mq.picturebackend.model.vo.UserVO;
 import java.util.List;
 import javax.servlet.http.HttpServletRequest;
 import me.chanjar.weixin.common.bean.WxOAuth2UserInfo;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * 用户服务
@@ -122,4 +123,14 @@ public interface UserService extends IService<User> {
      * @return
      */
     String getEncryptPassword(String userPassword);
+
+    /**
+     * 上传头像
+     *
+     * @param avatarFile 头像文件
+     * @param request    HttpServletRequest
+     * @param loginUser  登录的用户
+     * @return 头像地址
+     */
+    String uploadAvatar(MultipartFile avatarFile, HttpServletRequest request, User loginUser);
 }
