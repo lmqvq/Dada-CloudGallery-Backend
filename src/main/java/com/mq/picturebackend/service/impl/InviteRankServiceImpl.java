@@ -53,18 +53,23 @@ public class InviteRankServiceImpl implements InviteRankService {
             return;
         }
 
-        // 2. 获取当前时间戳
-        long currentTimeStamp = System.currentTimeMillis();
-
-        // 3. 把上榜时间转成小数（时间戳13位，除以10^13转成小数），并倒序排列
-        // 用 1 减，即上榜时间越早，分数越大（时间越晚时间戳越大，用1减后就反过来了）
-        double timePartScore = 1 - (double) currentTimeStamp / 10000000000000L;
-
-        // 4. 计算最终分数：整数部分是邀请分数，小数部分是时间倒序
+        // 2. 检查 Redis 中是否已存在该用户的分数
+        Double existingScore = stringRedisTemplate.opsForZSet().score(INVITE_RANK_KEY, userId.toString());
+        // 3. 如果用户已经在排行榜中，保留原有的时间戳部分（小数部分），只更新分数（整数部分）
+        double timePartScore;
+        if (existingScore != null) {
+            // 提取原有的时间戳小数部分
+            timePartScore = existingScore - existingScore.intValue();
+        } else {
+            // 新用户首次上榜，使用当前时间戳
+            long currentTimeStamp = System.currentTimeMillis();
+            // 时间戳越小（上榜越早），小数部分越大，排名越靠前
+            timePartScore = 1 - (double) currentTimeStamp / 10000000000000L;
+        }
+        // 4. 计算最终分数：整数部分是邀请分数，小数部分是上榜时间
         // 例如：500.9999999 表示 500 分，上榜时间很早
         //      500.9999998 表示 500 分，上榜时间稍晚
         double finalScore = user.getInviteCount() + timePartScore;
-
         // 5. 更新到 Redis
         stringRedisTemplate.opsForZSet().add(INVITE_RANK_KEY, userId.toString(), finalScore);
     }
@@ -145,9 +150,17 @@ public class InviteRankServiceImpl implements InviteRankService {
             ZSetOperations<String, String> zSetOps = stringRedisTemplate.opsForZSet();
             for (User user : userList) {
                 if (user.getInviteCount() != null && user.getInviteCount() > 0) {
-                    // 使用当前时间戳作为上榜时间
-                    long currentTimeStamp = System.currentTimeMillis();
-                    double timePartScore = 1 - (double) currentTimeStamp / 10000000000000L;
+                    // 检查 Redis 中是否已存在该用户的分数
+                    Double existingScore = zSetOps.score(INVITE_RANK_KEY, user.getId().toString());
+                    double timePartScore;
+                    if (existingScore != null) {
+                        // 保留原有的时间戳小数部分
+                        timePartScore = existingScore - existingScore.intValue();
+                    } else {
+                        // 新用户，使用当前时间戳（注意：同步时所有新用户会有相同时间戳）
+                        long currentTimeStamp = System.currentTimeMillis();
+                        timePartScore = 1 - (double) currentTimeStamp / 10000000000000L;
+                    }
                     double finalScore = user.getInviteCount() + timePartScore;
                     zSetOps.add(INVITE_RANK_KEY, user.getId().toString(), finalScore);
                 }

@@ -2,6 +2,7 @@
 application-prod.yml
 application-test.yml
 application-local.yml
+.claude
 
 HELP.md
 target/
