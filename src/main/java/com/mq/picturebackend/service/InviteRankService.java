@@ -29,6 +29,13 @@ public interface InviteRankService {
     void incrementInviteCount(Long userId, int score);
 
     /**
+     * 更新排名（多维度排序：优先按分数，分数相同按上榜时间）
+     *
+     * @param userId 用户ID
+     */
+    void updateInviteRank(Long userId);
+
+    /**
      * 获取用户当前邀请排名（从1开始）
      *
      * @param userId 用户ID

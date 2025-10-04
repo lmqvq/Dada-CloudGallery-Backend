@@ -42,6 +42,34 @@ public class InviteRankServiceImpl implements InviteRankService {
     }
 
     @Override
+    public void updateInviteRank(Long userId) {
+        if (userId == null) {
+            return;
+        }
+
+        // 1. 从数据库获取当前用户的积分
+        User user = userService.getById(userId);
+        if (user == null || user.getInviteCount() == null) {
+            return;
+        }
+
+        // 2. 获取当前时间戳
+        long currentTimeStamp = System.currentTimeMillis();
+
+        // 3. 把上榜时间转成小数（时间戳13位，除以10^13转成小数），并倒序排列
+        // 用 1 减，即上榜时间越早，分数越大（时间越晚时间戳越大，用1减后就反过来了）
+        double timePartScore = 1 - (double) currentTimeStamp / 10000000000000L;
+
+        // 4. 计算最终分数：整数部分是邀请分数，小数部分是时间倒序
+        // 例如：500.9999999 表示 500 分，上榜时间很早
+        //      500.9999998 表示 500 分，上榜时间稍晚
+        double finalScore = user.getInviteCount() + timePartScore;
+
+        // 5. 更新到 Redis
+        stringRedisTemplate.opsForZSet().add(INVITE_RANK_KEY, userId.toString(), finalScore);
+    }
+
+    @Override
     public Long getUserRank(Long userId) {
         if (userId == null) {
             return null;
@@ -113,11 +141,15 @@ public class InviteRankServiceImpl implements InviteRankService {
                 log.info("没有需要同步的用户数据");
                 return;
             }
-            // 批量写入 Redis
+            // 批量写入 Redis（使用多维度排序）
             ZSetOperations<String, String> zSetOps = stringRedisTemplate.opsForZSet();
             for (User user : userList) {
                 if (user.getInviteCount() != null && user.getInviteCount() > 0) {
-                    zSetOps.add(INVITE_RANK_KEY, user.getId().toString(), user.getInviteCount());
+                    // 使用当前时间戳作为上榜时间
+                    long currentTimeStamp = System.currentTimeMillis();
+                    double timePartScore = 1 - (double) currentTimeStamp / 10000000000000L;
+                    double finalScore = user.getInviteCount() + timePartScore;
+                    zSetOps.add(INVITE_RANK_KEY, user.getId().toString(), finalScore);
                 }
             }
             log.info("同步完成，共同步 {} 条用户邀请分数数据", userList.size());

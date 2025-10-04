@@ -143,8 +143,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
                         .setSql("inviteCount = inviteCount + " + InviteConstant.INVITE_SCORE_PER_USER)
                         .update();
                 if (updateResult) {
-                    // 更新 Redis 排行榜
-                    inviteRankService.incrementInviteCount(inviter.getId(), InviteConstant.INVITE_SCORE_PER_USER);
+                    // 更新 Redis 排行榜（带时间戳）
+                    inviteRankService.updateInviteRank(inviter.getId());
                 }
             }
             return user.getId();
