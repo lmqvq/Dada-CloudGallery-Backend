@@ -5,7 +5,7 @@ import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * 全局跨域配置
+ * 全局跨域配置 上线时将此文件注释，改用 Nginx 转发代理
  *
  */
 @Configuration

@@ -28,6 +28,17 @@ public interface UserService extends IService<User> {
     long userRegister(String userAccount, String userPassword, String checkPassword);
 
     /**
+     * 用户注册（带邀请码）
+     *
+     * @param userAccount   用户账户
+     * @param userPassword  用户密码
+     * @param checkPassword 校验密码
+     * @param inviteCode    邀请码（可选）
+     * @return 新用户 id
+     */
+    long userRegister(String userAccount, String userPassword, String checkPassword, String inviteCode);
+
+    /**
      * 用户登录
      *
      * @param userAccount  用户账户

@@ -11,6 +11,7 @@ import com.mq.picturebackend.exception.BusinessException;
 import com.mq.picturebackend.exception.ThrowUtils;
 import com.mq.picturebackend.manager.upload.FilePictureUpload;
 import com.mq.picturebackend.model.dto.file.UploadPictureResult;
+import com.mq.picturebackend.service.InviteRankService;
 import com.mq.picturebackend.service.UserService;
 import com.mq.picturebackend.common.ErrorCode;
 import com.mq.picturebackend.constant.CommonConstant;
@@ -20,6 +21,7 @@ import com.mq.picturebackend.model.entity.User;
 import com.mq.picturebackend.model.enums.UserRoleEnum;
 import com.mq.picturebackend.model.vo.LoginUserVO;
 import com.mq.picturebackend.model.vo.UserVO;
+import com.mq.picturebackend.utils.InviteCodeUtils;
 import com.mq.picturebackend.utils.SqlUtils;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +32,7 @@ import lombok.extern.slf4j.Slf4j;
 import me.chanjar.weixin.common.bean.WxOAuth2UserInfo;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.util.DigestUtils;
 import org.springframework.web.multipart.MultipartFile;
@@ -45,8 +48,16 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     @Resource
     private FilePictureUpload filePictureUpload;
 
+    @Resource
+    @Lazy
+    private InviteRankService inviteRankService;
+
     @Override
     public long userRegister(String userAccount, String userPassword, String checkPassword) {
+        return userRegister(userAccount, userPassword, checkPassword, null);
+    }
+    @Override
+    public long userRegister(String userAccount, String userPassword, String checkPassword, String inviteCode) {
         // 1. 校验
         if (StringUtils.isAnyBlank(userAccount, userPassword, checkPassword)) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "参数为空");
@@ -60,30 +71,80 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         if (!userPassword.equals(checkPassword)) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "两次输入的密码不一致");
         }
+
+        // 2. 校验邀请码（如果填写了）
+        User inviter = null;
+        if (StringUtils.isNotBlank(inviteCode)) {
+            // 校验邀请码格式
+            if (!InviteCodeUtils.isValidInviteCode(inviteCode)) {
+                throw new BusinessException(ErrorCode.PARAMS_ERROR, "邀请码格式不正确");
+            }
+            // 查询邀请人
+            QueryWrapper<User> inviterQueryWrapper = new QueryWrapper<>();
+            inviterQueryWrapper.eq("inviteCode", inviteCode);
+            inviter = this.baseMapper.selectOne(inviterQueryWrapper);
+            if (inviter == null) {
+                throw new BusinessException(ErrorCode.PARAMS_ERROR, "邀请码不存在");
+            }
+        }
+
         synchronized (userAccount.intern()) {
-            // 2. 账户不能重复
+            // 3. 账户不能重复
             QueryWrapper<User> queryWrapper = new QueryWrapper<>();
             queryWrapper.eq("userAccount", userAccount);
             long count = this.baseMapper.selectCount(queryWrapper);
             if (count > 0) {
                 throw new BusinessException(ErrorCode.PARAMS_ERROR, "账号重复");
             }
-            // 3. 加密
+            // 4. 加密
             String encryptPassword = getEncryptPassword(userPassword);
-            // 4. 插入数据
+            // 5. 插入数据
             User user = new User();
             user.setUserAccount(userAccount);
             user.setUserPassword(encryptPassword);
             int[] numbers = NumberUtil.generateRandomNumber(1, 1000, 1);
             user.setUserName(StrUtil.format("user_{}", numbers[0]));
-            //user.setUserName("无名");
-            //user.setUserName(StrUtil.format("无名{}", NumberUtil.generateRandomNumber(1,1000,1)));
             user.setUserProfile("这位朋友幽默风趣");
             user.setUserAvatar("https://s2.loli.net/2025/03/30/lomyT1DdqspgBxN.jpg");
             user.setUserRole(UserRoleEnum.USER.getValue());
+            // 初始化邀请人数为0
+            user.setInviteCount(0);
+            // 6. 设置邀请关系
+            if (inviter != null) {
+                user.setInviterId(inviter.getId());
+            }
             boolean saveResult = this.save(user);
             if (!saveResult) {
                 throw new BusinessException(ErrorCode.SYSTEM_ERROR, "注册失败，数据库错误");
+            }
+            // 7. 生成唯一邀请码（基于用户ID生成，确保唯一）
+            String userInviteCode = InviteCodeUtils.generateInviteCodeByUserId(user.getId());
+            // 检查邀请码是否已存在，如果存在则生成随机邀请码
+            int retryCount = 0;
+            while (retryCount < 10) {
+                QueryWrapper<User> checkCodeWrapper = new QueryWrapper<>();
+                checkCodeWrapper.eq("inviteCode", userInviteCode);
+                long codeCount = this.baseMapper.selectCount(checkCodeWrapper);
+                if (codeCount == 0) {
+                    break;
+                }
+                // 如果邀请码已存在，生成新的随机邀请码
+                userInviteCode = InviteCodeUtils.generateInviteCode();
+                retryCount++;
+            }
+            user.setInviteCode(userInviteCode);
+            this.updateById(user);
+            // 8. 如果有邀请人，更新邀请人的邀请人数
+            if (inviter != null) {
+                // 更新数据库
+                boolean updateResult = this.lambdaUpdate()
+                        .eq(User::getId, inviter.getId())
+                        .setSql("inviteCount = inviteCount + 1")
+                        .update();
+                if (updateResult) {
+                    // 更新 Redis 排行榜
+                    inviteRankService.incrementInviteCount(inviter.getId(), 1);
+                }
             }
             return user.getId();
         }

@@ -64,6 +64,21 @@ public class User implements Serializable {
     private String userRole;
 
     /**
+     * 邀请码（6位唯一标识）
+     */
+    private String inviteCode;
+
+    /**
+     * 邀请人用户ID
+     */
+    private Long inviterId;
+
+    /**
+     * 邀请人数
+     */
+    private Integer inviteCount;
+
+    /**
      * 编辑时间
      */
     private Date editTime;

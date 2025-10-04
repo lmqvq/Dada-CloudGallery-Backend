@@ -27,6 +27,17 @@ create table if not exists user
     index idx_unionId (unionId)
 ) comment '用户' collate = utf8mb4_unicode_ci;
 
+-- 用户表添加邀请码相关字段
+ALTER TABLE user
+    ADD COLUMN inviteCode varchar(6) null COMMENT '邀请码（6位唯一标识）' AFTER userRole,
+    ADD COLUMN inviterId bigint null COMMENT '邀请人用户ID' AFTER inviteCode,
+    ADD COLUMN inviteCount int default 0 not null COMMENT '邀请人数' AFTER inviterId;
+
+-- 创建唯一索引（邀请码必须唯一）
+CREATE UNIQUE INDEX uk_inviteCode ON user (inviteCode);
+
+-- 创建普通索引（提升查询邀请人的性能）
+CREATE INDEX idx_inviterId ON user (inviterId);
 
 -- 图片表
 create table if not exists picture

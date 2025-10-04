@@ -1,6 +1,8 @@
 # 将application-prod.yml和application-test.yml忽略提交
 application-prod.yml
 application-test.yml
+application-local.yml
+
 HELP.md
 target/
 !.mvn/wrapper/maven-wrapper.jar
