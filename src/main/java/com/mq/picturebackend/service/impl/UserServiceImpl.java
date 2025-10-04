@@ -134,16 +134,16 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             }
             user.setInviteCode(userInviteCode);
             this.updateById(user);
-            // 8. 如果有邀请人，更新邀请人的邀请人数
+            // 8. 如果有邀请人，更新邀请人的邀请人数（每人100分）
             if (inviter != null) {
                 // 更新数据库
                 boolean updateResult = this.lambdaUpdate()
                         .eq(User::getId, inviter.getId())
-                        .setSql("inviteCount = inviteCount + 1")
+                        .setSql("inviteCount = inviteCount + 100")
                         .update();
                 if (updateResult) {
-                    // 更新 Redis 排行榜
-                    inviteRankService.incrementInviteCount(inviter.getId(), 1);
+                    // 更新 Redis 排行榜（每邀请一人+100分）
+                    inviteRankService.incrementInviteCount(inviter.getId(), 100);
                 }
             }
             return user.getId();
