@@ -34,11 +34,11 @@ public class InviteRankServiceImpl implements InviteRankService {
     private UserService userService;
 
     @Override
-    public void incrementInviteCount(Long userId, int count) {
-        if (userId == null || count <= 0) {
+    public void incrementInviteCount(Long userId, int score) {
+        if (userId == null || score <= 0) {
             return;
         }
-        stringRedisTemplate.opsForZSet().incrementScore(INVITE_RANK_KEY, userId.toString(), count);
+        stringRedisTemplate.opsForZSet().incrementScore(INVITE_RANK_KEY, userId.toString(), score);
     }
 
     @Override
@@ -86,24 +86,24 @@ public class InviteRankServiceImpl implements InviteRankService {
     }
 
     @Override
-    public void resetUserInviteCount(Long userId, int inviteCount) {
+    public void resetUserInviteCount(Long userId, int inviteScore) {
         if (userId == null) {
             return;
         }
-        if (inviteCount <= 0) {
+        if (inviteScore <= 0) {
             // 移除排行榜
             stringRedisTemplate.opsForZSet().remove(INVITE_RANK_KEY, userId.toString());
         } else {
             // 设置分数
-            stringRedisTemplate.opsForZSet().add(INVITE_RANK_KEY, userId.toString(), inviteCount);
+            stringRedisTemplate.opsForZSet().add(INVITE_RANK_KEY, userId.toString(), inviteScore);
         }
     }
 
     @Override
     public void syncAllUserInviteCount() {
-        log.info("开始同步用户邀请数据到 Redis");
+        log.info("开始同步用户邀请分数到 Redis");
         try {
-            // 查询所有有邀请人数的用户
+            // 查询所有有邀请分数的用户
             QueryWrapper<User> queryWrapper = new QueryWrapper<>();
             queryWrapper.isNotNull("inviteCount");
             queryWrapper.gt("inviteCount", 0);
@@ -120,9 +120,9 @@ public class InviteRankServiceImpl implements InviteRankService {
                     zSetOps.add(INVITE_RANK_KEY, user.getId().toString(), user.getInviteCount());
                 }
             }
-            log.info("同步完成，共同步 {} 条用户邀请数据", userList.size());
+            log.info("同步完成，共同步 {} 条用户邀请分数数据", userList.size());
         } catch (Exception e) {
-            log.error("同步用户邀请数据失败", e);
+            log.error("同步用户邀请分数失败", e);
         }
     }
 }

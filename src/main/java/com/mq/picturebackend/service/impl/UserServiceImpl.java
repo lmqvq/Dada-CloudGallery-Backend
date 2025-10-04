@@ -15,6 +15,7 @@ import com.mq.picturebackend.service.InviteRankService;
 import com.mq.picturebackend.service.UserService;
 import com.mq.picturebackend.common.ErrorCode;
 import com.mq.picturebackend.constant.CommonConstant;
+import com.mq.picturebackend.constant.InviteConstant;
 import com.mq.picturebackend.mapper.UserMapper;
 import com.mq.picturebackend.model.dto.user.UserQueryRequest;
 import com.mq.picturebackend.model.entity.User;
@@ -134,16 +135,16 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             }
             user.setInviteCode(userInviteCode);
             this.updateById(user);
-            // 8. 如果有邀请人，更新邀请人的邀请人数（每人100分）
+            // 8. 如果有邀请人，更新邀请人的邀请分数
             if (inviter != null) {
-                // 更新数据库
+                // 更新数据库（每邀请一人获得固定分数）
                 boolean updateResult = this.lambdaUpdate()
                         .eq(User::getId, inviter.getId())
-                        .setSql("inviteCount = inviteCount + 100")
+                        .setSql("inviteCount = inviteCount + " + InviteConstant.INVITE_SCORE_PER_USER)
                         .update();
                 if (updateResult) {
-                    // 更新 Redis 排行榜（每邀请一人+100分）
-                    inviteRankService.incrementInviteCount(inviter.getId(), 100);
+                    // 更新 Redis 排行榜
+                    inviteRankService.incrementInviteCount(inviter.getId(), InviteConstant.INVITE_SCORE_PER_USER);
                 }
             }
             return user.getId();

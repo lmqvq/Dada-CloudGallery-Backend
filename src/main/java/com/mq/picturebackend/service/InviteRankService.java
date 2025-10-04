@@ -1,5 +1,7 @@
 package com.mq.picturebackend.service;
 
+import com.mq.picturebackend.constant.InviteConstant;
+
 import java.util.Set;
 
 /**
@@ -16,15 +18,15 @@ public interface InviteRankService {
     /**
      * Redis ZSET 排行榜 Key
      */
-    String INVITE_RANK_KEY = "inviteRank";
+    String INVITE_RANK_KEY = InviteConstant.INVITE_RANK_KEY;
 
     /**
-     * 增加用户邀请人数
+     * 增加用户邀请分数
      *
      * @param userId 用户ID
-     * @param count  增加数量
+     * @param score  增加分数
      */
-    void incrementInviteCount(Long userId, int count);
+    void incrementInviteCount(Long userId, int score);
 
     /**
      * 获取用户当前邀请排名（从1开始）
@@ -35,10 +37,10 @@ public interface InviteRankService {
     Long getUserRank(Long userId);
 
     /**
-     * 获取用户邀请人数
+     * 获取用户邀请分数
      *
      * @param userId 用户ID
-     * @return 邀请人数
+     * @return 邀请分数
      */
     Integer getUserInviteCount(Long userId);
 
@@ -60,15 +62,15 @@ public interface InviteRankService {
     Set<String> getRankAround(Long userId, int range);
 
     /**
-     * 重置用户邀请数据到 Redis
+     * 重置用户邀请分数到 Redis
      *
      * @param userId      用户ID
-     * @param inviteCount 邀请人数
+     * @param inviteScore 邀请分数
      */
-    void resetUserInviteCount(Long userId, int inviteCount);
+    void resetUserInviteCount(Long userId, int inviteScore);
 
     /**
-     * 从数据库同步所有用户邀请数据到 Redis
+     * 从数据库同步所有用户邀请分数到 Redis
      */
     void syncAllUserInviteCount();
 }
