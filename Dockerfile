@@ -1,14 +1,20 @@
-# Docker 镜像构建
-
 FROM maven:3.8.1-jdk-8-slim as builder
 
-# Copy local code to the container image.
 WORKDIR /app
 COPY pom.xml .
 COPY src ./src
 
-# Build a release artifact.
-RUN mvn package -DskipTests
+RUN mvn clean package -DskipTests
 
-# Run the web service on container startup.
-CMD ["java","-jar","/app/target/mq-picture-backend-0.0.1-SNAPSHOT.jar","--spring.profiles.active=prod"]
+FROM openjdk:8-jre-slim
+
+WORKDIR /app
+
+COPY --from=builder /app/target/*.jar app.jar
+
+EXPOSE 8101
+
+ENV JAVA_OPTS="-Xms512m -Xmx1024m"
+ENV TZ=Asia/Shanghai
+
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]

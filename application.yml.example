@@ -1,0 +1,107 @@
+# 公共配置文件示例
+# 请复制此文件为 application.yml 并修改相应配置
+
+spring:
+  application:
+    name: mq-picture-backend
+  # 默认 dev 环境
+  profiles:
+    active: dev
+  # 支持 swagger3
+  mvc:
+    pathmatch:
+      matching-strategy: ant_path_matcher
+  # session 配置
+  session:
+    # 取消注释开启分布式 session（须先配置 Redis）
+    # store-type: redis
+    # 30 天过期
+    timeout: 2592000
+  # 数据库配置
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/mq_picture?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai
+    username: your_mysql_username
+    password: your_mysql_password
+  # Redis 配置（可选）
+  redis:
+    database: 1
+    host: localhost
+    port: 6379
+    timeout: 5000
+    password: your_redis_password
+  # Elasticsearch 配置（可选）
+#  elasticsearch:
+#    uris: http://localhost:9200
+#    username: elastic
+#    password: your_elasticsearch_password
+  # 文件上传
+  servlet:
+    multipart:
+      # 大小限制
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+server:
+  address: 0.0.0.0
+  port: 8101
+  servlet:
+    context-path: /api
+    # cookie 30 天过期
+    session:
+      cookie:
+        max-age: 2592000
+        path: /api
+        http-only: true
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: false
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      logic-delete-field: isDelete # 全局逻辑删除的实体字段名
+      logic-delete-value: 1 # 逻辑已删除值（默认为 1）
+      logic-not-delete-value: 0 # 逻辑未删除值（默认为 0）
+
+# 微信相关配置
+wx:
+  # 微信公众平台
+  mp:
+    token: your_wx_mp_token
+    aesKey: your_wx_mp_aes_key
+    appId: your_wx_mp_app_id
+    secret: your_wx_mp_secret
+    config-storage:
+      http-client-type: HttpClient
+      key-prefix: wx
+      redis:
+        host: 127.0.0.1
+        port: 6379
+      type: Memory
+  # 微信开放平台
+  open:
+    appId: your_wx_open_app_id
+    appSecret: your_wx_open_app_secret
+
+# 腾讯云 COS 对象存储配置
+cos:
+  client:
+    host: https://your-bucket.cos.ap-region.myqcloud.com
+    secretId: your_cos_secret_id
+    secretKey: your_cos_secret_key
+    region: ap-guangzhou  # 例如：ap-guangzhou, ap-beijing
+    bucket: your-bucket-name
+
+# 接口文档配置
+knife4j:
+  enable: true
+  openapi:
+    title: "Dada-CloudGallery API 接口文档"
+    version: 1.0.0
+    description: "云图库平台后端 API 接口文档"
+    group:
+      default:
+        api-rule: package
+        api-rule-resources:
+          - com.mq.picturebackend.controller
